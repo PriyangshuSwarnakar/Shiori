@@ -5,12 +5,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
+import androidx.sqlite.execSQL
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Read-only access to the bundled catalogue. One connection, so calls take turns. */
+/** The catalogue on this phone: the one in the app and what [Updates] adds to it. One connection, so calls take turns. */
 class Catalogue(private val db: SQLiteConnection, private val io: CoroutineDispatcher, val now: Season) {
     private val mutex = Mutex()
 
@@ -20,6 +21,18 @@ class Catalogue(private val db: SQLiteConnection, private val io: CoroutineDispa
 
     /** The same title with what has been learned since it was read. */
     fun current(anime: Anime): Anime = totals[anime.uid]?.takeIf { it != anime.episodes && anime.rawStatus != "FINISHED" }?.let { anime.copy(episodes = it) } ?: anime
+
+    /** Goes up when titles were added or changed, for screens that show them. */
+    var version by mutableStateOf(0); private set
+    internal fun changed() { version++ }
+
+    /** All or nothing, and with nobody reading in between. */
+    internal suspend fun <T> write(work: (SQLiteConnection) -> T): T = withContext(io) {
+        mutex.withLock {
+            db.execSQL("BEGIN IMMEDIATE")
+            try { work(db).also { db.execSQL("COMMIT") } } catch (e: Throwable) { runCatching { db.execSQL("ROLLBACK") }; throw e }
+        }
+    }
 
     suspend fun lastUpdate(): String =
         query("SELECT v FROM meta WHERE k='lastUpdate'") { it.getText(0) }.first()
@@ -38,7 +51,7 @@ class Catalogue(private val db: SQLiteConnection, private val io: CoroutineDispa
             newest -> "season DESC, id"
             filter.sort == Sort.Rating -> "rank DESC, id"
             filter.sort == Sort.Title -> "title COLLATE NOCASE, id"
-            else -> "id"
+            else -> "pop DESC, id"
         }
         // SQLite takes the other columns from the row that holds the min or max.
         val pick = if (!stacked) "" else if (soonest) ", min(season)" else if (newest) ", max(season)" else ", min(place)"
@@ -84,13 +97,16 @@ class Catalogue(private val db: SQLiteConnection, private val io: CoroutineDispa
         val words = words(text)
         if (words.isEmpty()) return emptyList()
         val match = words.joinToString(" ") { "\"$it\"*" }
-        val hits = query(
-            "SELECT $CARD, anime.synonyms FROM search JOIN anime ON anime.id = search.rowid " +
-                "WHERE search MATCH ? AND adult = 0 ORDER BY search.rowid LIMIT 400",
-            listOf(match),
-        ) { card(it) to it.getText(CARD_COLUMNS) }
+        // The best known come first by id, except for those added later, which are looked through from the other end.
+        val hits = listOf("" to 400, "DESC" to 100).flatMap { (way, most) ->
+            query(
+                "SELECT $CARD, anime.synonyms, pop FROM search JOIN anime ON anime.id = search.rowid " +
+                    "WHERE search MATCH ? AND adult = 0 ORDER BY search.rowid $way LIMIT $most",
+                listOf(match),
+            ) { Triple(card(it), it.getText(CARD_COLUMNS), it.getLong(CARD_COLUMNS + 1)) }
+        }.distinctBy { it.first.id }.sortedWith(compareBy({ -it.third }, { it.first.id }))
 
-        return hits.map { (anime, synonyms) ->
+        return hits.map { (anime, synonyms, _) ->
             val own = closeness(anime.title, words)
             val other = synonyms.lineSequence().filter { it.isNotEmpty() }
                 .map { it to closeness(it, words) }.minByOrNull { it.second }

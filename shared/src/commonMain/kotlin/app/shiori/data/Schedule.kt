@@ -79,6 +79,9 @@ class Schedule(private val folder: String, private val post: suspend (String, St
         }
     }
 
+    /** When the catalogue has grown, the week may have more in it. */
+    fun forgetWeek() { plan = plan.copy(weekAt = 0) }
+
     private suspend fun mine(ids: Map<String, Long>): Plan {
         val from = now() - 14 * DAY
         val uids = ids.entries.associate { it.value to it.key }

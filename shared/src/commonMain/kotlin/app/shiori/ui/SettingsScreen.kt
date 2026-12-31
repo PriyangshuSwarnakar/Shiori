@@ -35,7 +35,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-const val VERSION = "0.7.1"
+const val VERSION = "0.8.0"
 
 /** The pages behind the Profile tab, in the order they are listed. */
 enum class Topic(val label: String, val detail: String, val icon: ImageVector) {
@@ -46,7 +46,7 @@ enum class Topic(val label: String, val detail: String, val icon: ImageVector) {
     Appearance("Appearance", "Colours, glass, text size and fonts", Icons.Rounded.Palette),
     Layout("Layout", "Grid, posters and what is on them", Icons.Rounded.GridView),
     Motion("Motion", "Animations and refresh rate", Icons.Rounded.Animation),
-    Catalogue("Catalogue", "Series stacking and English titles", Icons.Rounded.AutoStories),
+    Catalogue("Catalogue", "New anime, stacking and English titles", Icons.Rounded.AutoStories),
     Storage("Storage", "Saved details and resetting", Icons.Rounded.Storage),
     About("About", "Version, sources and licences", Icons.Rounded.Info),
 }
@@ -217,6 +217,8 @@ fun SettingsScreen(page: Topic, data: AppData, store: SettingsStore, onBack: () 
                             FontSlot.entries.forEach { slot -> FontLine(slot, store) }
                         }
                     }
+                    Topic.Storage -> Stored(data, store)
+                    Topic.About -> About(data)
                     Topic.Ai -> AiPage(data.ai)
                     Topic.Home -> HomePage(data.catalogue, store)
                     Topic.Layout -> LayoutPage(data.catalogue, store)
@@ -229,17 +231,33 @@ fun SettingsScreen(page: Topic, data: AppData, store: SettingsStore, onBack: () 
                             store.update { it.copy(showFrameRate = on) }
                         }
                     }
-                    Topic.Catalogue -> Group {
+                    Topic.Catalogue -> Group("New anime") { NewAnime(data.updates) }
+                }
+                if (page == Topic.Catalogue) Group {
                         Switch("Stack series", "One card for all seasons, films and spin-offs", s.stacked) { on -> store.update { it.copy(stacked = on) } }
                         Switch("English titles", "On details and watch orders, where known", s.englishTitles) { on -> store.update { it.copy(englishTitles = on) } }
-                    }
-                    Topic.Storage -> Stored(data, store)
-                    Topic.About -> About(data)
                 }
             }
             GlassTopBar(page.label, onBack)
         }
     }
+}
+
+@Composable
+private fun NewAnime(updates: Updates) {
+    val scope = rememberCoroutineScope()
+    val today = remember { Day.today() }
+    val s = updates.state
+    val last = if (s.checked == 0L) "Not checked yet" else "Checked " + localDay(s.checked).label(today).let { if (it == "Today" || it == "Yesterday") it.lowercase() else "on $it" }
+    Label(
+        "Once a day from AniList",
+        when {
+            updates.busy -> "Looking for new anime. The first time takes about a minute and a half."
+            updates.failed -> "It did not finish. What was found is kept, and Shiori tries again later."
+            else -> last + if (s.added > 0) ". ${s.added} new since the catalogue that came with the app" else ""
+        },
+    )
+    if (updates.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else FluidButton("Check now", strong = false) { scope.launch { updates.run(force = true) } }
 }
 
 @Composable
@@ -268,7 +286,7 @@ private fun About(data: AppData) {
         val uri = LocalUriHandler.current
         Text("Shiori $VERSION", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Catalogue from $updated, by anime-offline-database under the ODbL. Synopses from Kitsu. Series relations and trailers from AniList. " +
+            "Catalogue from $updated, by anime-offline-database under the ODbL. Newer titles, series relations, trailers and airing times from AniList. Synopses from Kitsu and AniList. " +
                 "AI packs: all-MiniLM-L6-v2 from sentence-transformers, Apache 2.0, and bge-small-en-v1.5 from BAAI, MIT licence. " +
                 "Fonts: Poppins, Cabin and Rokkitt under the SIL Open Font License. Faces: Fluent Emoji by Microsoft, MIT licence.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

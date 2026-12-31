@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -122,12 +123,14 @@ private fun Main(data: AppData, store: SettingsStore, profile: ProfileStore, syn
     val openGuide: OpenAnime = remember(pages) { { anime, _ -> pages.open(GuideRoute(anime.uid)) } }
     val open: (Route) -> Unit = remember(pages) { { pages.open(it) } }
     val back = pages::back
+    val cards = remember(catalogue) { Cards(catalogue) }
+    LaunchedEffect(catalogue.version) { if (catalogue.version > 0) cards.refresh() }
     LaunchedEffect(pages) { for (uid in Links.titles) pages.open(DetailRoute(uid)) }
     val ai = data.ai
     val picks = remember(data) { Picks(ai) }
     LaunchedEffect(picks) { snapshotFlow { listOf(profile.value.tracked, profile.value.hidden, ai.packs.pack, ai.own?.run { if (suggest) listOf(key, address, wishes) else null }) }.debounce { if (picks.items == null) 0 else 800 }.collectLatest { picks.refresh(profile.value) } }
 
-    CompositionLocalProvider(LocalProfile provides profile, LocalSyncer provides syncer, LocalSchedule provides data.schedule, LocalCards provides remember { Cards(catalogue) }, LocalNow provides catalogue.now) {
+    CompositionLocalProvider(LocalProfile provides profile, LocalSyncer provides syncer, LocalSchedule provides data.schedule, LocalCards provides cards, LocalNow provides catalogue.now) {
         PageHost(
             pages, Modifier.hazeSource(backdrop),
             bar = { CompositionLocalProvider(LocalBackdrop provides backdrop) { Bar(pages, profile) } },
@@ -162,6 +165,13 @@ private fun KeepInStep(data: AppData, profile: ProfileStore, syncer: Syncer) {
     val scope = rememberCoroutineScope()
     suspend fun schedule() { data.schedule.refresh(profile.value, data.catalogue); withContext(ioDispatcher) { arrangeReminders() } }
     LifecycleResumeEffect(data) { scope.launch { schedule() }; onPauseOrDispose { } }
+    LifecycleResumeEffect(data.updates) {
+        val looking = scope.launch {
+            delay(3000) // the first seconds belong to the screen
+            if (data.updates.run()) { data.schedule.forgetWeek(); if (syncer.value.accounts.values.any { it.unknown > 0 }) syncer.syncNow() }
+        }
+        onPauseOrDispose { looking.cancel() }
+    }
     // Every watched episode counts here too, since it decides which one to tell about.
     LaunchedEffect(data) { snapshotFlow { profile.value.tracked.mapValues { it.value.mark } }.drop(1).debounce(2000).collect { schedule() } }
     LifecycleResumeEffect(syncer) { syncer.refresh(); onPauseOrDispose { syncer.flush() } }

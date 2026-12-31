@@ -75,6 +75,14 @@ against `FakeServices`.
 `Schedule.kt` keeps `schedule.json`: coming episodes of what is being watched or planned, how many episodes those titles really have, and the coming
 week for everybody. It asks again after three hours. The catalogue often lists unfinished shows with one episode, so `Catalogue.plausible` drops such
 counts and `Catalogue.learn` puts in what AniList says. Use `Catalogue.current` before an episode count decides anything.
+
+## Keeping the catalogue current
+
+`Updates.kt` adds what is newer than `catalogue.bin` to the copy on the phone, once a day while the app is open: AniList's newest entries down to
+the last one known, then the seasons from the last check to half a year ahead, each at most every three days. Added titles get ids after all bundled
+ones, so the AI packs keep fitting (they know nothing about added titles until they are rebuilt). Finished titles are left alone. A new
+`CATALOGUE_VERSION` starts from the new file, and the phone adds the rest again. `SHIORI_LIVE=<file> ./gradlew :shared:jvmTest --tests '*UpdatesTest'`
+also runs it against the real AniList and leaves the result in that file.
 `Reminders.kt` (Android) sets one alarm for the next episode and lets the phone run a job every eight hours to look for changes. It reads the same files as the app.
 `Stats.kt` does all the counting. Years go by `Tracked.finished`, a day that is set on completing, comes along from the services and is never sent to them.
 

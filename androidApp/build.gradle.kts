@@ -10,8 +10,8 @@ android {
         applicationId = "app.shiori"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.7.1"
+        versionCode = 9
+        versionName = "0.8.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     // Fixed key, so that every build installs over the last. Whoever has it can sign an update, so it stays out of the

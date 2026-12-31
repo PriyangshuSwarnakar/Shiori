@@ -60,6 +60,16 @@ class Online(
             .also { keep(KITSU, mapOf(kitsuId to json.encodeToString(it))) }
     }
 
+    /** What AniList says a title is about, for those Kitsu has nothing on. */
+    suspend fun story(anilistId: Long): String? = withContext(io) {
+        kept(STORY, listOf(anilistId))[anilistId]?.takeIf { it.body.isNotEmpty() || now() - it.at < FRESH_SECONDS }?.let { return@withContext it.body.ifEmpty { null } }
+        val body = buildJsonObject { put("query", "{Media(id:$anilistId){description(asHtml:false)}}") }.toString()
+        val said = ((json.parseToJsonElement(post("https://graphql.anilist.co", body)) as? JsonObject)?.get("data") as? JsonObject)?.get("Media")
+        val text = plainText(((said as? JsonObject)?.get("description") as? JsonPrimitive)?.contentOrNull.orEmpty())
+        keep(STORY, mapOf(anilistId to text))
+        text.ifEmpty { null }
+    }
+
     /**
      * Looks up entries by AniList id, up to 50 in one request. Airing shows change, so what is kept
      * expires, but an expired answer still beats none when offline. [Batch.complete] tells whether
@@ -130,6 +140,12 @@ class Online(
     companion object {
         private const val KITSU = "kitsu"
         private const val ANILIST = "anilist"
+        private const val STORY = "story"
+        private val breaks = Regex("(?i)\\s*<br\\s*/?>\\s*")
+        private val marks = Regex("</?[a-zA-Z][^>]*>|~!|!~|__|\\*\\*")
+        private val source = Regex("(?i)\\s*\\((source|written by)[^)]*\\)\\s*$")
+        internal fun plainText(html: String) = html.replace(breaks, "\n").replace(marks, "").replace("&quot;", "\"").replace("&#039;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+            .replace(Regex("\n{2,}"), "\n\n").trim().replace(source, "").trim()
         private const val MOST = 200
         private const val FRESH_SECONDS = 7 * 24 * 3600L
         private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }

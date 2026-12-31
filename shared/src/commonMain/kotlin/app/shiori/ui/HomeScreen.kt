@@ -37,7 +37,18 @@ class HomeModel(private val catalogue: Catalogue) : ViewModel() {
     /** By the id of the shelf. A shelf that turned up nothing has no items. */
     val rows = mutableStateMapOf<String, Row>()
 
-    init { viewModelScope.launch { season = catalogue.browse(Filter(airing = Airing.Now, formats = setOf(Format.TV), sort = Sort.Popularity), stacked = true, limit = 20) } }
+    init { viewModelScope.launch { loadSeason() } }
+    private suspend fun loadSeason() { season = catalogue.browse(Filter(airing = Airing.Now, formats = setOf(Format.TV), sort = Sort.Popularity), stacked = true, limit = 20) }
+
+    private var seen = catalogue.version
+    /** Shows what has been added since, without taking anything away in the meantime. */
+    suspend fun renew(version: Int) {
+        if (version == seen) return
+        seen = version
+        loadSeason()
+        if (top.isNotEmpty()) top = catalogue.browse(Filter(), stacked = true, limit = 6)
+        for ((id, row) in rows.toMap()) rows[id] = Row(row.route, catalogue.browse(row.route.filter(), stacked = true, limit = 14))
+    }
 
     /** Looks up what is not there yet. */
     suspend fun load(shelves: List<String>, banner: Banner) {
@@ -71,6 +82,7 @@ fun HomeScreen(catalogue: Catalogue, ai: Ai, picks: Picks, onOpen: OpenAnime, on
     val settings = LocalSettings.current
     val profile = LocalProfile.current.value
     LaunchedEffect(settings.home, settings.banner) { model.load(settings.home, settings.banner) }
+    LaunchedEffect(catalogue.version) { model.renew(catalogue.version) }
     val watching = cardsOf(profile.with(WatchStatus.Watching).take(14))
     val background = MaterialTheme.colorScheme.background
     val (hero, caption) = when (settings.banner) {

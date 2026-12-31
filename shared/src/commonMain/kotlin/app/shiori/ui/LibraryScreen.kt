@@ -28,6 +28,13 @@ class Cards(private val catalogue: Catalogue) {
     /** Asked for but not in this catalogue. */
     private val unknown = mutableStateMapOf<String, Unit>()
 
+    /** Everything again, after the catalogue has changed. */
+    suspend fun refresh() {
+        val found = catalogue.byUid(known.keys + unknown.keys)
+        known.putAll(found)
+        found.keys.forEach(unknown::remove)
+    }
+
     suspend fun load(uids: Collection<String>) {
         val wanted = uids.filter { it !in known && it !in unknown }
         if (wanted.isEmpty()) return

@@ -9,6 +9,11 @@ import kotlin.test.*
 import kotlinx.coroutines.runBlocking
 
 class OnlineTest {
+    @Test fun readsAniListsDescriptionsAsPlainText() = assertEquals(
+        "The third season of MASHLE.\n\nMagic & \"muscles\".\nMore.",
+        Online.plainText("The third season of <i>MASHLE</i>.\n<br><br>\nMagic &amp; &quot;muscles&quot;.<br>\nMore. <br><br>\n\n(Source: MASHLE Official USA Website)"),
+    )
+
     private var clock = 1_000_000L
     private var offline = false
     private var calls = 0

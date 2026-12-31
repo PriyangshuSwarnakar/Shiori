@@ -47,7 +47,7 @@ abstract class Tour {
         val profile = ProfileStore(folder, CoroutineScope(Dispatchers.IO))
         val syncer = Syncer(folder, profile, CoroutineScope(Dispatchers.IO), http, pause = {})
         val browser = object : androidx.compose.ui.platform.UriHandler { override fun openUri(uri: String) { opened += uri } }
-        setContent { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides browser) { App(store, profile, syncer) { if (pack != null) withPack(pack, folder) else AppData.open(folder, Season.of(2026, 12), ai, Schedule(folder, airing)) } } }
+        setContent { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides browser) { App(store, profile, syncer) { if (pack != null) withPack(pack, folder) else AppData.open(folder, Season.of(2026, 12), ai, Schedule(folder, airing), airing) } } }
         waitUntil(timeoutMillis = 20_000) { onAllNodes(hasText("Fall 2026")).fetchSemanticsNodes().isNotEmpty() }
         return store to profile
     }
@@ -283,6 +283,17 @@ class ChoicesTour : Tour() {
         }
         await(hasText("Picked from what is in your library")); onNodeWithText("Picked from what is in your library").tap()
         await(hasText("Picked by Sensei")); shoot("67-picks")
+    }
+}
+
+@OptIn(ExperimentalTestApi::class)
+class NewAnimeTour : Tour() {
+    @Test fun newTitlesShowUpByThemselves() = tour { shoot, await ->
+        fun media(id: Int, name: String) = """{"id":$id,"title":{"romaji":"$name"},"format":"TV","status":"NOT_YET_RELEASED","season":"WINTER","seasonYear":2027,"popularity":90000,"genres":["Comedy"]}"""
+        start(airing = { _, body -> if ("ID_DESC" in body) """{"data":{"Page":{"media":[${media(900_001, "Zyxqua Voyage")},${media(1, "Old")}]}}}""" else if ("season:" in body) """{"data":{"Page":{"media":[]}}}""" else throw java.io.IOException("offline") })
+        mainClock.advanceTimeBy(40_000)
+        onNodeWithText("Profile").tap(); await(hasText("Catalogue")); onNodeWithText("Catalogue").performScrollTo().tap()
+        await(hasText("1 new since", substring = true)); shoot("90-new-anime")
     }
 }
 

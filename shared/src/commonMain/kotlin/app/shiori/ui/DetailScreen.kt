@@ -102,10 +102,11 @@ class DetailModel(private val data: AppData, uid: String) : ViewModel() {
 
     private suspend fun loadSynopsis() {
         val id = details?.kitsuId
-        if (id == null) { synopsis = SynopsisState.Ready(Extras()); return }
+        val anilist = details?.anilistId
         synopsis = SynopsisState.Loading
         synopsis = try {
-            SynopsisState.Ready(data.online.extras(id))
+            val extras = id?.let { data.online.extras(it) } ?: Extras()
+            SynopsisState.Ready(if (extras.synopsis == null && anilist != null) extras.copy(synopsis = data.online.story(anilist)) else extras)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

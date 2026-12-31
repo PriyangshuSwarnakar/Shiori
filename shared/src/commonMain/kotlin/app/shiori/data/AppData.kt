@@ -6,7 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 
-class AppData(val catalogue: Catalogue, val online: Online, val ai: Ai, val schedule: Schedule) {
+class AppData(val catalogue: Catalogue, val online: Online, val ai: Ai, val schedule: Schedule, val updates: Updates) {
     companion object {
         /**
          * Raise when catalogue.bin is replaced, so that installed apps unpack the new one. The file is a
@@ -14,7 +14,7 @@ class AppData(val catalogue: Catalogue, val online: Online, val ai: Ai, val sche
          */
         private const val CATALOGUE_VERSION = 2
 
-        suspend fun open(folder: String = dataFolder(), now: Season = currentSeason(), http: suspend (HttpCall) -> HttpReply = ::httpSend, schedule: Schedule = Schedule.at(folder)): AppData = withContext(ioDispatcher) {
+        suspend fun open(folder: String = dataFolder(), now: Season = currentSeason(), http: suspend (HttpCall) -> HttpReply = ::httpSend, schedule: Schedule = Schedule.at(folder), post: suspend (String, String) -> String = ::httpPostJson): AppData = withContext(ioDispatcher) {
             val name = "catalogue-$CATALOGUE_VERSION.db"
             val path = "$folder/$name"
             if (!fileExists(path)) {
@@ -23,7 +23,7 @@ class AppData(val catalogue: Catalogue, val online: Online, val ai: Ai, val sche
             }
             val driver = BundledSQLiteDriver()
             val catalogue = Catalogue(driver.open(path), ioDispatcher, now)
-            AppData(catalogue, Online(driver.open("$folder/cache.db"), ioDispatcher), Ai(folder, catalogue, CoroutineScope(SupervisorJob() + ioDispatcher), http), schedule)
+            AppData(catalogue, Online(driver.open("$folder/cache.db"), ioDispatcher), Ai(folder, catalogue, CoroutineScope(SupervisorJob() + ioDispatcher), http), schedule, Updates(catalogue, post))
         }
     }
 }
