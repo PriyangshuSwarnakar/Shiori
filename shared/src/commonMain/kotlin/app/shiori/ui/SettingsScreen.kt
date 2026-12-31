@@ -35,7 +35,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-const val VERSION = "0.7.0"
+const val VERSION = "0.7.1"
 
 /** The pages behind the Profile tab, in the order they are listed. */
 enum class Topic(val label: String, val detail: String, val icon: ImageVector) {

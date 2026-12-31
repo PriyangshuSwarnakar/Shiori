@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
  * Where the packs are published, without a slash at the end: https://github.com/OWNER/REPOSITORY/releases/download/ai-1
  * Empty until there is such a place, and then packs can only be added from a file.
  */
-const val AI_SOURCE = ""
+const val AI_SOURCE = "https://github.com/PriyangshuSwarnakar/Shiori/releases/download/ai-1"
 
 /**
  * What the phone can work with on its own. None comes with the app. Made by tools/build_ai.py, which prints the size and the fingerprint.
