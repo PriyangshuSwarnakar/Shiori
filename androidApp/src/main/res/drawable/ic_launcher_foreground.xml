@@ -1,0 +1,6 @@
+<!-- A bookmark ribbon (shiori) with a star. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFB077" android:pathData="M41,30h26a4,4 0,0 1,4 4v44l-17,-11 -17,11V34a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#0A0D14" android:pathData="M54,38l3.2,6.6 7.2,1 -5.2,5.1 1.2,7.2 -6.4,-3.4 -6.4,3.4 1.2,-7.2 -5.2,-5.1 7.2,-1z" />
+</vector>

@@ -1,0 +1,13 @@
+# Compiled ahead of time after installing, so that the first uses are not the slow ones.
+HSPLapp/shiori/**->**(**)**
+Lapp/shiori/**;
+HSPLdev/chrisbanes/haze/**->**(**)**
+HSPLcoil3/**->**(**)**
+HSPLandroidx/compose/animation/**->**(**)**
+HSPLandroidx/compose/foundation/lazy/**->**(**)**
+HSPLandroidx/compose/foundation/gestures/**->**(**)**
+HSPLandroidx/compose/material3/**->**(**)**
+HSPLandroidx/compose/foundation/layout/**->**(**)**
+HSPLandroidx/compose/ui/node/**->**(**)**
+HSPLandroidx/compose/ui/graphics/**->**(**)**
+HSPLandroidx/compose/runtime/**->**(**)**

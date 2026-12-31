@@ -1,0 +1,6 @@
+<resources>
+    <color name="ink">#0A0D14</color>
+    <style name="Theme.Shiori" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+    </style>
+</resources>

@@ -1,0 +1,11 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.apk
+.idea/
+__pycache__/
+*.shiori-ai
+*.keystore
+*.tar.gz
+/shiori-screens.png
